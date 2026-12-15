@@ -1,0 +1,126 @@
+package wrappers
+
+import (
+	interfaces "github.com/dezzles-apps/apify/processor/expected/interfaces"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	api "github.com/dezzles-apps/go-common/model/api"
+	gin "github.com/gin-gonic/gin"
+	"reflect"
+)
+
+type PokedexesControllerGinWrapper struct {
+	controller interfaces.PokedexesController
+}
+
+func NewPokedexesControllerGinWrapper(controller interfaces.PokedexesController, engine *gin.Engine) *PokedexesControllerGinWrapper {
+	w := &PokedexesControllerGinWrapper{controller: controller}
+	engine.Handle("GET", "/api/pokedexes/v1/", w.GetPokedexes)
+	engine.Handle("GET", "/api/pokedexes/v1/:pokedex", w.GetPokedex)
+	engine.Handle("POST", "/api/pokedexes/v1/:pokedex/entries/:pokedexNo", w.CatchPokedexEntry)
+	engine.Handle("DELETE", "/api/pokedexes/v1/:pokedex/entries/:pokedexNo", w.UncatchPokedexEntry)
+	return w
+}
+func (w *PokedexesControllerGinWrapper) badRequest(c *gin.Context, field, message string) {
+	c.AbortWithStatusJSON(400, api.ErrorResponse{Errors: []api.Error{api.CreateError(field, message)}})
+}
+func (w *PokedexesControllerGinWrapper) errorFailed(e api.Error) bool {
+	if e == nil {
+		return false
+	}
+	value := reflect.ValueOf(e)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		if value.IsNil() {
+			return false
+		}
+	}
+	return e.Fail()
+}
+func (w *PokedexesControllerGinWrapper) writeError(c *gin.Context, e api.Error) {
+	status := e.StatusCode()
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if status == 204 || status == 205 || status == 304 {
+		c.AbortWithStatus(status)
+		return
+	}
+	errs := e.Errors()
+	if len(errs) == 0 {
+		errs = []api.Error{e}
+	}
+	c.AbortWithStatusJSON(status, api.ErrorResponse{Errors: errs})
+}
+func (w *PokedexesControllerGinWrapper) badStatus(c *gin.Context) {
+	c.AbortWithStatusJSON(500, api.ErrorResponse{Errors: []api.Error{api.CreateError("", "invalid controller status")}})
+}
+func (w *PokedexesControllerGinWrapper) writeSuccess(c *gin.Context, status int, body any, hasBody bool) {
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if !hasBody || status == 204 || status == 205 || status == 304 {
+		c.Status(status)
+		return
+	}
+	c.JSON(status, body)
+}
+func (w *PokedexesControllerGinWrapper) GetPokedexes(c *gin.Context) {
+	statusCode, response, controllerError := w.controller.GetPokedexes(cmodel.GetContext(c))
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}
+func (w *PokedexesControllerGinWrapper) GetPokedex(c *gin.Context) {
+	raw0 := c.Param("pokedex")
+	arg0 := raw0
+	statusCode, response, controllerError := w.controller.GetPokedex(cmodel.GetContext(c), arg0)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}
+func (w *PokedexesControllerGinWrapper) CatchPokedexEntry(c *gin.Context) {
+	raw0 := c.Param("pokedex")
+	arg0 := raw0
+	raw1 := c.Param("pokedexNo")
+	arg1 := raw1
+	statusCode, response, controllerError := w.controller.CatchPokedexEntry(cmodel.GetContext(c), arg0, arg1)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}
+func (w *PokedexesControllerGinWrapper) UncatchPokedexEntry(c *gin.Context) {
+	raw0 := c.Param("pokedex")
+	arg0 := raw0
+	raw1 := c.Param("pokedexNo")
+	arg1 := raw1
+	statusCode, response, controllerError := w.controller.UncatchPokedexEntry(cmodel.GetContext(c), arg0, arg1)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}

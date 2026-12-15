@@ -1,0 +1,103 @@
+package wrappers
+
+import (
+	interfaces "github.com/dezzles-apps/apify/processor/expected/interfaces"
+	model "github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	api "github.com/dezzles-apps/go-common/model/api"
+	gin "github.com/gin-gonic/gin"
+	"reflect"
+)
+
+type EventsControllerGinWrapper struct {
+	controller interfaces.EventsController
+}
+
+func NewEventsControllerGinWrapper(controller interfaces.EventsController, engine *gin.Engine) *EventsControllerGinWrapper {
+	w := &EventsControllerGinWrapper{controller: controller}
+	engine.Handle("GET", "/api/events/v1", w.GetEvents)
+	return w
+}
+func (w *EventsControllerGinWrapper) badRequest(c *gin.Context, field, message string) {
+	c.AbortWithStatusJSON(400, api.ErrorResponse{Errors: []api.Error{api.CreateError(field, message)}})
+}
+func (w *EventsControllerGinWrapper) errorFailed(e api.Error) bool {
+	if e == nil {
+		return false
+	}
+	value := reflect.ValueOf(e)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		if value.IsNil() {
+			return false
+		}
+	}
+	return e.Fail()
+}
+func (w *EventsControllerGinWrapper) writeError(c *gin.Context, e api.Error) {
+	status := e.StatusCode()
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if status == 204 || status == 205 || status == 304 {
+		c.AbortWithStatus(status)
+		return
+	}
+	errs := e.Errors()
+	if len(errs) == 0 {
+		errs = []api.Error{e}
+	}
+	c.AbortWithStatusJSON(status, api.ErrorResponse{Errors: errs})
+}
+func (w *EventsControllerGinWrapper) badStatus(c *gin.Context) {
+	c.AbortWithStatusJSON(500, api.ErrorResponse{Errors: []api.Error{api.CreateError("", "invalid controller status")}})
+}
+func (w *EventsControllerGinWrapper) writeSuccess(c *gin.Context, status int, body any, hasBody bool) {
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if !hasBody || status == 204 || status == 205 || status == 304 {
+		c.Status(status)
+		return
+	}
+	c.JSON(status, body)
+}
+func (w *EventsControllerGinWrapper) GetEvents(c *gin.Context) {
+	query := &model.GetEventsQueryParams{}
+	if values, present := c.GetQueryArray("key"); present {
+		if len(values) != 1 {
+			w.badRequest(c, "key", "expected one value")
+			return
+		}
+		value := values[0]
+		query.Key = &value
+	}
+	if values, present := c.GetQueryArray("category"); present {
+		if len(values) != 1 {
+			w.badRequest(c, "category", "expected one value")
+			return
+		}
+		value := values[0]
+		query.Category = &value
+	}
+	if values, present := c.GetQueryArray("pokemon"); present {
+		if len(values) != 1 {
+			w.badRequest(c, "pokemon", "expected one value")
+			return
+		}
+		value := values[0]
+		query.Pokemon = &value
+	}
+	statusCode, response, controllerError := w.controller.GetEvents(cmodel.GetContext(c), query)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}

@@ -1,0 +1,12 @@
+package interfaces
+
+import (
+	model "example.org/my/models"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	"github.com/dezzles-apps/go-common/model/api"
+)
+
+type ItemsController interface {
+	FindItems(ctx *cmodel.DAContext, itemId int, requestBody *model.Input, queryParams *model.FindItemsQueryParams) (statusCode *int, response *model.Output, errors api.Error)
+	ClearItems(ctx *cmodel.DAContext) (statusCode *int, errors api.Error)
+}

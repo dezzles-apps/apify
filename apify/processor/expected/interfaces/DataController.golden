@@ -1,0 +1,12 @@
+package interfaces
+
+import (
+	"github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	"github.com/dezzles-apps/go-common/model/api"
+)
+
+type DataController interface {
+	GetPokemonData(ctx *cmodel.DAContext) (statusCode *int, response *model.PokemonDataResponse, errors api.Error)
+	GetCommonData(ctx *cmodel.DAContext) (statusCode *int, response *model.CommonDataResponse, errors api.Error)
+}

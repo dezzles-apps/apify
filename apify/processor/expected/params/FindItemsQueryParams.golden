@@ -1,0 +1,10 @@
+package model
+
+type FindItemsQueryParams struct {
+	Shared     *string
+	Overridden *int
+	Flag       *bool
+	MinPrice   *float64
+	Ids        *[]string
+	Filter     *Filter
+}

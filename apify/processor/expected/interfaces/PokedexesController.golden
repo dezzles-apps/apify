@@ -1,0 +1,14 @@
+package interfaces
+
+import (
+	"github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	"github.com/dezzles-apps/go-common/model/api"
+)
+
+type PokedexesController interface {
+	GetPokedexes(ctx *cmodel.DAContext) (statusCode *int, response *model.PokedexListResponse, errors api.Error)
+	GetPokedex(ctx *cmodel.DAContext, pokedex string) (statusCode *int, response *model.PokedexResponse, errors api.Error)
+	CatchPokedexEntry(ctx *cmodel.DAContext, pokedex string, pokedexNo string) (statusCode *int, response *model.PokedexEntryResponse, errors api.Error)
+	UncatchPokedexEntry(ctx *cmodel.DAContext, pokedex string, pokedexNo string) (statusCode *int, response *model.PokedexEntryResponse, errors api.Error)
+}

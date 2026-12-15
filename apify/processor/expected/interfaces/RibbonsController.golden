@@ -1,0 +1,22 @@
+package interfaces
+
+import (
+	"github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	"github.com/dezzles-apps/go-common/model/api"
+)
+
+type RibbonsController interface {
+	GetAllRibbonGames(ctx *cmodel.DAContext) (statusCode *int, response *model.GameListResponse, errors api.Error)
+	GetRibbonGame(ctx *cmodel.DAContext, game string) (statusCode *int, response *model.GameResponse, errors api.Error)
+	GetAllRibbonPokemon(ctx *cmodel.DAContext) (statusCode *int, response *model.PokemonListResponse, errors api.Error)
+	CreateRibbonPokemon(ctx *cmodel.DAContext, requestBody model.CreateRibbonPokemon) (statusCode *int, response *model.PokemonResponse, errors api.Error)
+	GetRibbonPokemon(ctx *cmodel.DAContext, pokemon string) (statusCode *int, response *model.PokemonResponse, errors api.Error)
+	UpdateRibbonPokemon(ctx *cmodel.DAContext, pokemon string, requestBody model.UpdatePokemon) (statusCode *int, response *model.PokemonResponse, errors api.Error)
+	CatchRibbonPokemon(ctx *cmodel.DAContext, pokemon string) (statusCode *int, response *model.PokemonResponse, errors api.Error)
+	AddRibbon(ctx *cmodel.DAContext, pokemon string, ribbon string) (statusCode *int, response *model.PokemonRibbonResponse, errors api.Error)
+	RemoveRibbon(ctx *cmodel.DAContext, pokemon string, ribbon string) (statusCode *int, response *model.PokemonRibbonResponse, errors api.Error)
+	AddPokemonGame(ctx *cmodel.DAContext, pokemon string, gameKey string) (statusCode *int, response *model.PokemonResponse, errors api.Error)
+	RemovePokemonGame(ctx *cmodel.DAContext, pokemon string, gameKey string) (statusCode *int, response *model.PokemonResponse, errors api.Error)
+	GetRibbonStats(ctx *cmodel.DAContext) (statusCode *int, response *model.RibbonStatsResponse, errors api.Error)
+}

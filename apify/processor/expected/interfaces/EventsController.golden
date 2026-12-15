@@ -1,0 +1,11 @@
+package interfaces
+
+import (
+	"github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	"github.com/dezzles-apps/go-common/model/api"
+)
+
+type EventsController interface {
+	GetEvents(ctx *cmodel.DAContext, queryParams *model.GetEventsQueryParams) (statusCode *int, response *model.EventListResponse, errors api.Error)
+}

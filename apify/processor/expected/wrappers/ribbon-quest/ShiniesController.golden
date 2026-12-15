@@ -1,0 +1,151 @@
+package wrappers
+
+import (
+	"encoding/json"
+	"fmt"
+	interfaces "github.com/dezzles-apps/apify/processor/expected/interfaces"
+	model "github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	api "github.com/dezzles-apps/go-common/model/api"
+	gin "github.com/gin-gonic/gin"
+	"io"
+	"reflect"
+)
+
+type ShiniesControllerGinWrapper struct {
+	controller interfaces.ShiniesController
+}
+
+func NewShiniesControllerGinWrapper(controller interfaces.ShiniesController, engine *gin.Engine) *ShiniesControllerGinWrapper {
+	w := &ShiniesControllerGinWrapper{controller: controller}
+	engine.Handle("GET", "/api/shinies/v1/", w.GetShinies)
+	engine.Handle("POST", "/api/shinies/v1/", w.CreateShiny)
+	engine.Handle("GET", "/api/shinies/v1/stats", w.GetShinyStats)
+	return w
+}
+func (w *ShiniesControllerGinWrapper) badRequest(c *gin.Context, field, message string) {
+	c.AbortWithStatusJSON(400, api.ErrorResponse{Errors: []api.Error{api.CreateError(field, message)}})
+}
+func (w *ShiniesControllerGinWrapper) errorFailed(e api.Error) bool {
+	if e == nil {
+		return false
+	}
+	value := reflect.ValueOf(e)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		if value.IsNil() {
+			return false
+		}
+	}
+	return e.Fail()
+}
+func (w *ShiniesControllerGinWrapper) writeError(c *gin.Context, e api.Error) {
+	status := e.StatusCode()
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if status == 204 || status == 205 || status == 304 {
+		c.AbortWithStatus(status)
+		return
+	}
+	errs := e.Errors()
+	if len(errs) == 0 {
+		errs = []api.Error{e}
+	}
+	c.AbortWithStatusJSON(status, api.ErrorResponse{Errors: errs})
+}
+func (w *ShiniesControllerGinWrapper) badStatus(c *gin.Context) {
+	c.AbortWithStatusJSON(500, api.ErrorResponse{Errors: []api.Error{api.CreateError("", "invalid controller status")}})
+}
+func (w *ShiniesControllerGinWrapper) writeSuccess(c *gin.Context, status int, body any, hasBody bool) {
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if !hasBody || status == 204 || status == 205 || status == 304 {
+		c.Status(status)
+		return
+	}
+	c.JSON(status, body)
+}
+func (w *ShiniesControllerGinWrapper) readJSON(c *gin.Context, target any) error {
+	if c.Request.Body == nil {
+		return io.EOF
+	}
+	decoder := json.NewDecoder(c.Request.Body)
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("multiple JSON values")
+		}
+		return err
+	}
+	return nil
+}
+func (w *ShiniesControllerGinWrapper) GetShinies(c *gin.Context) {
+	statusCode, response, controllerError := w.controller.GetShinies(cmodel.GetContext(c))
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}
+func (w *ShiniesControllerGinWrapper) CreateShiny(c *gin.Context) {
+	var body *model.CreateShinyRequest
+	errBody := w.readJSON(c, &body)
+	if errBody != nil && errBody != io.EOF {
+		w.badRequest(c, "body", "invalid JSON body")
+		return
+	}
+	if errBody == io.EOF || body == nil {
+		w.badRequest(c, "body", "required body is missing")
+		return
+	}
+	statusCode, response, controllerError := w.controller.CreateShiny(cmodel.GetContext(c), *body)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 201
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}
+func (w *ShiniesControllerGinWrapper) GetShinyStats(c *gin.Context) {
+	query := &model.GetShinyStatsQueryParams{}
+	if values, present := c.GetQueryArray("startDate"); present {
+		if len(values) != 1 {
+			w.badRequest(c, "startDate", "expected one value")
+			return
+		}
+		value := values[0]
+		query.StartDate = &value
+	}
+	if values, present := c.GetQueryArray("endDate"); present {
+		if len(values) != 1 {
+			w.badRequest(c, "endDate", "expected one value")
+			return
+		}
+		value := values[0]
+		query.EndDate = &value
+	}
+	statusCode, response, controllerError := w.controller.GetShinyStats(cmodel.GetContext(c), query)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}

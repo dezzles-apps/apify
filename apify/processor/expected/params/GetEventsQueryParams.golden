@@ -1,0 +1,7 @@
+package model
+
+type GetEventsQueryParams struct {
+	Key      *string
+	Category *string
+	Pokemon  *string
+}

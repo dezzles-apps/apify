@@ -1,0 +1,12 @@
+package interfaces
+
+import (
+	"github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	"github.com/dezzles-apps/go-common/model/api"
+)
+
+type AuthenticationController interface {
+	RegisterUser(ctx *cmodel.DAContext, requestBody model.AuthInput) (statusCode *int, response *model.RegisterResponse, errors api.Error)
+	Login(ctx *cmodel.DAContext, requestBody model.AuthInput) (statusCode *int, response *model.LoginResponse, errors api.Error)
+}

@@ -1,0 +1,13 @@
+package interfaces
+
+import (
+	"github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	"github.com/dezzles-apps/go-common/model/api"
+)
+
+type ShiniesController interface {
+	GetShinies(ctx *cmodel.DAContext) (statusCode *int, response *model.ShinyListResponse, errors api.Error)
+	CreateShiny(ctx *cmodel.DAContext, requestBody model.CreateShinyRequest) (statusCode *int, response *model.CreateShinyResponse, errors api.Error)
+	GetShinyStats(ctx *cmodel.DAContext, queryParams *model.GetShinyStatsQueryParams) (statusCode *int, response *model.ShinyStatsResponse, errors api.Error)
+}

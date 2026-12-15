@@ -1,0 +1,1402 @@
+openapi: 3.0.3
+info:
+  title: Ribbon Quest API
+  description: API for recording Pokemon catches, ribbons, Pokedex entries, games, and shiny statistics.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8083
+    description: Local Ribbon Quest server
+tags:
+  - name: Authentication
+  - name: Data
+  - name: Pokedexes
+  - name: Ribbons
+  - name: Shinies
+  - name: Events
+security: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT returned by POST /api/auth/v1/login.
+  schemas:
+    AuthInput:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+    KeyValuePair:
+      type: object
+      required: [key, value]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+    ValidationError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    ErrorResponse:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationError'
+    PokedexNumber:
+      type: object
+      required: [number, text]
+      properties:
+        number:
+          type: integer
+        text:
+          type: string
+          example: PAL-025
+    PokemonForm:
+      type: object
+      required: [formId, form, imageRef]
+      properties:
+        formId:
+          type: string
+        form:
+          type: string
+        imageRef:
+          type: string
+    PokemonData:
+      type: object
+      required: [pokedexNo, species, forms]
+      properties:
+        pokedexNo:
+          $ref: '#/components/schemas/PokedexNumber'
+        species:
+          type: string
+        forms:
+          type: array
+          items:
+            $ref: '#/components/schemas/PokemonForm'
+    CommonData:
+      type: object
+      required: [games, genders, characteristics, natures, methods]
+      properties:
+        games:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyValuePair'
+        genders:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyValuePair'
+        characteristics:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyValuePair'
+        natures:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyValuePair'
+        methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyValuePair'
+    PokemonSpecies:
+      type: object
+      required: [pokedexNo, name, form, imageRef]
+      properties:
+        pokedexNo:
+          $ref: '#/components/schemas/PokedexNumber'
+        name:
+          type: string
+        form:
+          type: string
+        imageRef:
+          type: string
+    CatchDetails:
+      type: object
+      required: [nickname, nature, characteristic, level, notes, shiny]
+      properties:
+        nickname:
+          type: string
+        caughtAt:
+          type: string
+          format: date-time
+          nullable: true
+        nature:
+          $ref: '#/components/schemas/KeyValuePair'
+        characteristic:
+          $ref: '#/components/schemas/KeyValuePair'
+        level:
+          type: integer
+        notes:
+          type: string
+        shiny:
+          type: boolean
+        game:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        gender:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        method:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+    PokemonRibbon:
+      type: object
+      required: [ribbonKey, name, achieved, category]
+      properties:
+        ribbonKey:
+          type: string
+        name:
+          type: string
+        achieved:
+          type: boolean
+        achievedAt:
+          type: string
+          format: date-time
+          nullable: true
+        category:
+          type: string
+    PokemonGame:
+      type: object
+      required: [gameKey, name, viewOrder, ribbons]
+      properties:
+        gameKey:
+          type: string
+        name:
+          type: string
+        viewOrder:
+          type: integer
+        ribbons:
+          type: array
+          items:
+            type: string
+    Pokemon:
+      type: object
+      required: [pokemon, species, details, ribbons, games]
+      properties:
+        pokemon:
+          type: string
+        species:
+          $ref: '#/components/schemas/PokemonSpecies'
+        details:
+          $ref: '#/components/schemas/CatchDetails'
+        ribbons:
+          type: array
+          items:
+            $ref: '#/components/schemas/PokemonRibbon'
+        games:
+          type: array
+          items:
+            $ref: '#/components/schemas/PokemonGame'
+    AllPokemon:
+      type: object
+      required: [pokemon, species, details, current, total]
+      properties:
+        pokemon:
+          type: string
+        species:
+          $ref: '#/components/schemas/PokemonSpecies'
+        details:
+          $ref: '#/components/schemas/CatchDetails'
+        current:
+          type: integer
+        total:
+          type: integer
+    ShinyPokemon:
+      type: object
+      required: [shinyId, species, details]
+      properties:
+        shinyId:
+          type: integer
+        species:
+          $ref: '#/components/schemas/PokemonSpecies'
+        details:
+          $ref: '#/components/schemas/CatchDetails'
+    UpdatePokemon:
+      type: object
+      properties:
+        nickname:
+          type: string
+        nature:
+          type: string
+        characteristic:
+          type: string
+        notes:
+          type: string
+        shiny:
+          type: boolean
+    CreateRibbonPokemon:
+      type: object
+      required: [pokemon]
+      properties:
+        pokemon:
+          type: string
+        pokedexId:
+          type: integer
+        form:
+          type: string
+        games:
+          type: array
+          items:
+            type: string
+    Game:
+      type: object
+      required: [gameKey, name, pokemon]
+      properties:
+        gameKey:
+          type: string
+        name:
+          type: string
+        pokemon:
+          type: array
+          items:
+            $ref: '#/components/schemas/GamePokemon'
+    GamePokemon:
+      type: object
+      required: [pokemon, species, details, ribbons]
+      properties:
+        pokemon:
+          type: string
+        species:
+          $ref: '#/components/schemas/PokemonSpecies'
+        details:
+          $ref: '#/components/schemas/CatchDetails'
+        ribbons:
+          type: array
+          items:
+            $ref: '#/components/schemas/PokemonRibbon'
+    GameWithStats:
+      type: object
+      required: [gameKey, name, achieved, total]
+      properties:
+        gameKey:
+          type: string
+        name:
+          type: string
+        achieved:
+          type: integer
+        total:
+          type: integer
+    RibbonStats:
+      type: object
+      required: [current, total, pokemon]
+      properties:
+        current:
+          type: integer
+        total:
+          type: integer
+        pokemon:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllPokemon'
+    PokedexStats:
+      type: object
+      required: [caught, total]
+      properties:
+        caught:
+          type: integer
+        total:
+          type: integer
+    PokedexEntry:
+      type: object
+      required: [pokedexNo, pokemon, caught, spriteRef]
+      properties:
+        pokedexNo:
+          $ref: '#/components/schemas/PokedexNumber'
+        pokemon:
+          type: string
+        caught:
+          type: boolean
+        spriteRef:
+          type: string
+    Pokedex:
+      type: object
+      required: [name, entries, stats, image, notes]
+      properties:
+        name:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PokedexEntry'
+        stats:
+          $ref: '#/components/schemas/PokedexStats'
+        image:
+          type: string
+        notes:
+          type: string
+    CreateShinyRequest:
+      type: object
+      required: [form, level, game, method, characteristic, nature, gender]
+      properties:
+        form:
+          type: string
+        level:
+          type: integer
+          minimum: 1
+          maximum: 100
+        game:
+          type: string
+        method:
+          type: string
+        characteristic:
+          type: string
+        nature:
+          type: string
+        gender:
+          type: string
+        notes:
+          type: string
+    MonthStats:
+      type: object
+      required: [year, month, monthName, count, cumulative]
+      properties:
+        year:
+          type: integer
+        month:
+          type: integer
+        monthName:
+          type: string
+        count:
+          type: integer
+        cumulative:
+          type: integer
+    DateRange:
+      type: object
+      required: [startDate, endDate]
+      properties:
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+    GameStat:
+      type: object
+      required: [game, totalCatches, monthlyBreakdown, averageCatchesPerMonth]
+      properties:
+        game:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        totalCatches:
+          type: integer
+        monthlyBreakdown:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonthStats'
+        averageCatchesPerMonth:
+          type: number
+          format: double
+    CatchPerGameBreakdown:
+      type: object
+      required: [game, rank, catches]
+      properties:
+        game:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        rank:
+          type: integer
+        catches:
+          type: integer
+    OverallStats:
+      type: object
+      required: [totalShiniesCaught, averagePerMonth, catchesPerGame, totalGamesPlayed]
+      properties:
+        totalShiniesCaught:
+          type: integer
+        averagePerMonth:
+          type: number
+          format: double
+        catchesPerGame:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatchPerGameBreakdown'
+        totalGamesPlayed:
+          type: integer
+    MonthlyTotal:
+      type: object
+      required: [month, monthName, totalCatches, gamesContributing, topGameCount]
+      properties:
+        month:
+          type: integer
+        monthName:
+          type: string
+        totalCatches:
+          type: integer
+        gamesContributing:
+          type: integer
+        topGame:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        topGameCount:
+          type: integer
+    GameTrend:
+      type: object
+      required: [game, momentum, startMonth, endMonth, startCount, endCount]
+      properties:
+        game:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        momentum:
+          type: number
+          format: double
+        startMonth:
+          type: integer
+        endMonth:
+          type: integer
+        startCount:
+          type: integer
+        endCount:
+          type: integer
+    GameStreak:
+      type: object
+      required: [game, streakLength, startMonth, endMonth, totalInStreak]
+      properties:
+        game:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        streakLength:
+          type: integer
+        startMonth:
+          type: integer
+        endMonth:
+          type: integer
+        totalInStreak:
+          type: integer
+    Trends:
+      type: object
+      required: [upwardTrend, downwardTrend, mostActiveCount, leastActiveCount, streaks]
+      properties:
+        upwardTrend:
+          type: array
+          items:
+            $ref: '#/components/schemas/GameTrend'
+        downwardTrend:
+          type: array
+          items:
+            $ref: '#/components/schemas/GameTrend'
+        mostActive:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        mostActiveCount:
+          type: integer
+        leastActive:
+          $ref: '#/components/schemas/KeyValuePair'
+          nullable: true
+        leastActiveCount:
+          type: integer
+        streaks:
+          type: array
+          items:
+            $ref: '#/components/schemas/GameStreak'
+    ShinyStats:
+      type: object
+      required: [dateRange, monthlyByGame, gameStats, overallStats, monthlyTotals, trends]
+      properties:
+        dateRange:
+          $ref: '#/components/schemas/DateRange'
+        monthlyByGame:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/MonthStats'
+        gameStats:
+          type: array
+          items:
+            $ref: '#/components/schemas/GameStat'
+        overallStats:
+          $ref: '#/components/schemas/OverallStats'
+        monthlyTotals:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonthlyTotal'
+        trends:
+          $ref: '#/components/schemas/Trends'
+    Event:
+      type: object
+      required: [category, eventType, eventTime, metadata]
+      properties:
+        category:
+          type: string
+        eventType:
+          type: string
+        eventTime:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    EventPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+        next:
+          type: string
+          format: date-time
+          nullable: true
+    PokemonResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Pokemon'
+    PokemonListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllPokemon'
+    PokemonRibbonResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/PokemonRibbon'
+    GameResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Game'
+    GameListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GameWithStats'
+    RibbonStatsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/RibbonStats'
+    PokedexResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Pokedex'
+    PokedexListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pokedex'
+    PokedexEntryResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/PokedexEntry'
+    PokemonDataResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PokemonData'
+    CommonDataResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/CommonData'
+    ShinyListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShinyPokemon'
+    ShinyStatsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/ShinyStats'
+    EventListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/EventPage'
+    RegisterResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    LoginResponse:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: JWT bearer token valid for 72 hours
+    CreateShinyResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          nullable: true
+  parameters:
+    PokemonParam:
+      name: pokemon
+      in: path
+      required: true
+      schema:
+        type: string
+    RibbonParam:
+      name: ribbon
+      in: path
+      required: true
+      schema:
+        type: string
+    GameParam:
+      name: game
+      in: path
+      required: true
+      schema:
+        type: string
+    GameKeyParam:
+      name: gameKey
+      in: path
+      required: true
+      schema:
+        type: string
+    PokedexParam:
+      name: pokedex
+      in: path
+      required: true
+      schema:
+        type: string
+    PokedexNoParam:
+      name: pokedexNo
+      in: path
+      required: true
+      description: Pokedex number in prefixed form, for example PAL-025.
+      schema:
+        type: string
+    StartDateParam:
+      name: startDate
+      in: query
+      required: false
+      description: Start date in YYYY-MM-DD format. Defaults to 12 months before today.
+      schema:
+        type: string
+        format: date
+    EndDateParam:
+      name: endDate
+      in: query
+      required: false
+      description: End date in YYYY-MM-DD format. Defaults to today.
+      schema:
+        type: string
+        format: date
+    EventKeyParam:
+      name: key
+      in: query
+      required: false
+      description: Date cursor used for pagination
+      schema:
+        type: string
+        format: date-time
+    EventCategoryParam:
+      name: category
+      in: query
+      required: false
+      schema:
+        type: string
+    EventPokemonParam:
+      name: pokemon
+      in: query
+      required: false
+      schema:
+        type: string
+paths:
+  /api/auth/v1/register:
+    post:
+      tags: [Authentication]
+      summary: Register a user
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthInput'
+      responses:
+        '200':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: Invalid request body or registration validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/auth/v1/login:
+    post:
+      tags: [Authentication]
+      summary: Authenticate and obtain a JWT
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthInput'
+      responses:
+        '200':
+          description: Authentication succeeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Invalid request body or token generation failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid username or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/data/v1/pokemon:
+    get:
+      tags: [Data]
+      summary: Get all Pokemon species and form data
+      operationId: getPokemonData
+      responses:
+        '200':
+          description: Pokemon data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonDataResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/data/v1/common:
+    get:
+      tags: [Data]
+      summary: Get shared games, genders, characteristics, natures, and methods
+      operationId: getCommonData
+      responses:
+        '200':
+          description: Common reference data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonDataResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/pokedexes/v1/:
+    get:
+      tags: [Pokedexes]
+      summary: Get all Pokedexes and summary stats
+      operationId: getPokedexes
+      responses:
+        '200':
+          description: Pokedex list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokedexListResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/pokedexes/v1/{pokedex}:
+    get:
+      tags: [Pokedexes]
+      summary: Get a Pokedex and all entries
+      operationId: getPokedex
+      parameters:
+        - $ref: '#/components/parameters/PokedexParam'
+      responses:
+        '200':
+          description: Pokedex details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokedexResponse'
+        '400':
+          description: Invalid Pokedex
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/pokedexes/v1/{pokedex}/entries/{pokedexNo}:
+    post:
+      tags: [Pokedexes]
+      summary: Mark a Pokedex entry as caught
+      operationId: catchPokedexEntry
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PokedexParam'
+        - $ref: '#/components/parameters/PokedexNoParam'
+      responses:
+        '200':
+          description: Updated Pokedex entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokedexEntryResponse'
+        '400':
+          description: Invalid Pokedex or Pokedex number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Pokedexes]
+      summary: Mark a Pokedex entry as uncaught
+      operationId: uncatchPokedexEntry
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PokedexParam'
+        - $ref: '#/components/parameters/PokedexNoParam'
+      responses:
+        '200':
+          description: Updated Pokedex entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokedexEntryResponse'
+        '400':
+          description: Invalid Pokedex or Pokedex number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/ribbons/v1/games/:
+    get:
+      tags: [Ribbons]
+      summary: Get all games and ribbon progress
+      operationId: getAllRibbonGames
+      responses:
+        '200':
+          description: Game list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameListResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/ribbons/v1/games/{game}:
+    get:
+      tags: [Ribbons]
+      summary: Get a game and the Pokemon in it
+      operationId: getRibbonGame
+      parameters:
+        - $ref: '#/components/parameters/GameParam'
+      responses:
+        '200':
+          description: Game details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameResponse'
+        '400':
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/ribbons/v1/pokemon/:
+    get:
+      tags: [Ribbons]
+      summary: Get all tracked ribbon Pokemon
+      operationId: getAllRibbonPokemon
+      responses:
+        '200':
+          description: Ribbon Pokemon list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonListResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Ribbons]
+      summary: Create or track a new ribbon Pokemon
+      operationId: createRibbonPokemon
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRibbonPokemon'
+      responses:
+        '200':
+          description: Created or updated Pokemon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonResponse'
+        '400':
+          description: Invalid request body or invalid Pokemon data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/ribbons/v1/pokemon/{pokemon}:
+    get:
+      tags: [Ribbons]
+      summary: Get tracked details for one Pokemon
+      operationId: getRibbonPokemon
+      parameters:
+        - $ref: '#/components/parameters/PokemonParam'
+      responses:
+        '200':
+          description: Pokemon details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonResponse'
+        '400':
+          description: Pokemon not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Ribbons]
+      summary: Update tracked Pokemon details
+      operationId: updateRibbonPokemon
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PokemonParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePokemon'
+      responses:
+        '200':
+          description: Updated Pokemon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonResponse'
+        '400':
+          description: Invalid request body or Pokemon data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/ribbons/v1/pokemon/{pokemon}/catch:
+    post:
+      tags: [Ribbons]
+      summary: Mark a Pokemon as caught
+      operationId: catchRibbonPokemon
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PokemonParam'
+      responses:
+        '200':
+          description: Updated Pokemon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonResponse'
+        '400':
+          description: Pokemon not found or already caught
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/ribbons/v1/pokemon/{pokemon}/ribbons/{ribbon}:
+    post:
+      tags: [Ribbons]
+      summary: Mark a ribbon as achieved
+      operationId: addRibbon
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PokemonParam'
+        - $ref: '#/components/parameters/RibbonParam'
+      responses:
+        '200':
+          description: Updated ribbon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonRibbonResponse'
+        '400':
+          description: Invalid Pokemon or ribbon combination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Ribbons]
+      summary: Mark a ribbon as unachieved
+      operationId: removeRibbon
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PokemonParam'
+        - $ref: '#/components/parameters/RibbonParam'
+      responses:
+        '200':
+          description: Updated ribbon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonRibbonResponse'
+        '400':
+          description: Invalid Pokemon or ribbon combination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/ribbons/v1/pokemon/{pokemon}/games/{gameKey}:
+    put:
+      tags: [Ribbons]
+      summary: Associate a Pokemon with a game
+      operationId: addPokemonGame
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PokemonParam'
+        - $ref: '#/components/parameters/GameKeyParam'
+      responses:
+        '200':
+          description: Updated Pokemon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonResponse'
+        '400':
+          description: Invalid Pokemon or game
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Ribbons]
+      summary: Remove a game association from a Pokemon
+      operationId: removePokemonGame
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PokemonParam'
+        - $ref: '#/components/parameters/GameKeyParam'
+      responses:
+        '200':
+          description: Updated Pokemon
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PokemonResponse'
+        '400':
+          description: Invalid Pokemon or game
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/ribbons/v1/stats:
+    get:
+      tags: [Ribbons]
+      summary: Get aggregate ribbon progress
+      operationId: getRibbonStats
+      responses:
+        '200':
+          description: Ribbon statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RibbonStatsResponse'
+  /api/shinies/v1/:
+    get:
+      tags: [Shinies]
+      summary: Get all recorded shiny Pokemon
+      operationId: getShinies
+      responses:
+        '200':
+          description: Shiny Pokemon list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShinyListResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Shinies]
+      summary: Record a new shiny catch
+      operationId: createShiny
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateShinyRequest'
+      responses:
+        '201':
+          description: Shiny recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateShinyResponse'
+        '400':
+          description: Invalid request body or shiny validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/shinies/v1/stats:
+    get:
+      tags: [Shinies]
+      summary: Get shiny catch statistics for a date range
+      operationId: getShinyStats
+      parameters:
+        - $ref: '#/components/parameters/StartDateParam'
+        - $ref: '#/components/parameters/EndDateParam'
+      responses:
+        '200':
+          description: Shiny statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShinyStatsResponse'
+        '400':
+          description: Invalid date format or date range
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/events/v1:
+    get:
+      tags: [Events]
+      summary: Get paginated events
+      operationId: getEvents
+      parameters:
+        - $ref: '#/components/parameters/EventKeyParam'
+        - $ref: '#/components/parameters/EventCategoryParam'
+        - $ref: '#/components/parameters/EventPokemonParam'
+      responses:
+        '200':
+          description: Event page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

@@ -1,0 +1,6 @@
+package model
+
+type CreateItemsQueryParams struct {
+	Shared     *string
+	Overridden *string
+}

@@ -1,0 +1,149 @@
+package wrappers
+
+import (
+	interfaces "github.com/dezzles-apps/apify/processor/expected/interfaces"
+	model "github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	api "github.com/dezzles-apps/go-common/model/api"
+	gin "github.com/gin-gonic/gin"
+	"math"
+	"reflect"
+	"strconv"
+)
+
+type ValuesControllerGinWrapper struct {
+	controller interfaces.ValuesController
+}
+
+func NewValuesControllerGinWrapper(controller interfaces.ValuesController, engine *gin.Engine) *ValuesControllerGinWrapper {
+	w := &ValuesControllerGinWrapper{controller: controller}
+	engine.Handle("GET", "/test/:id/:enabled/:amount/:name", w.Find)
+	return w
+}
+func (w *ValuesControllerGinWrapper) badRequest(c *gin.Context, field, message string) {
+	c.AbortWithStatusJSON(400, api.ErrorResponse{Errors: []api.Error{api.CreateError(field, message)}})
+}
+func (w *ValuesControllerGinWrapper) errorFailed(e api.Error) bool {
+	if e == nil {
+		return false
+	}
+	value := reflect.ValueOf(e)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		if value.IsNil() {
+			return false
+		}
+	}
+	return e.Fail()
+}
+func (w *ValuesControllerGinWrapper) writeError(c *gin.Context, e api.Error) {
+	status := e.StatusCode()
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if status == 204 || status == 205 || status == 304 {
+		c.AbortWithStatus(status)
+		return
+	}
+	errs := e.Errors()
+	if len(errs) == 0 {
+		errs = []api.Error{e}
+	}
+	c.AbortWithStatusJSON(status, api.ErrorResponse{Errors: errs})
+}
+func (w *ValuesControllerGinWrapper) badStatus(c *gin.Context) {
+	c.AbortWithStatusJSON(500, api.ErrorResponse{Errors: []api.Error{api.CreateError("", "invalid controller status")}})
+}
+func (w *ValuesControllerGinWrapper) writeSuccess(c *gin.Context, status int, body any, hasBody bool) {
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if !hasBody || status == 204 || status == 205 || status == 304 {
+		c.Status(status)
+		return
+	}
+	c.JSON(status, body)
+}
+func (w *ValuesControllerGinWrapper) Find(c *gin.Context) {
+	raw0 := c.Param("id")
+	arg0, err := strconv.Atoi(raw0)
+	if err != nil {
+		w.badRequest(c, "id", "invalid parameter value")
+		return
+	}
+	raw1 := c.Param("enabled")
+	if raw1 != "true" && raw1 != "false" {
+		w.badRequest(c, "enabled", "invalid parameter value")
+		return
+	}
+	arg1, err := strconv.ParseBool(raw1)
+	if err != nil {
+		w.badRequest(c, "enabled", "invalid parameter value")
+		return
+	}
+	raw2 := c.Param("amount")
+	arg2, err := strconv.ParseFloat(raw2, 64)
+	if err != nil {
+		w.badRequest(c, "amount", "invalid parameter value")
+		return
+	}
+	if math.IsNaN(arg2) || math.IsInf(arg2, 0) {
+		w.badRequest(c, "amount", "invalid parameter value")
+		return
+	}
+	raw3 := c.Param("name")
+	arg3 := raw3
+	query := &model.FindQueryParams{}
+	if values, present := c.GetQueryArray("flags"); present {
+		parsed := make([]bool, 0, len(values))
+		for _, raw := range values {
+			if raw != "true" && raw != "false" {
+				w.badRequest(c, "flags", "invalid parameter value")
+				return
+			}
+			value, err := strconv.ParseBool(raw)
+			if err != nil {
+				w.badRequest(c, "flags", "invalid parameter value")
+				return
+			}
+			parsed = append(parsed, value)
+		}
+		query.Flags = &parsed
+	}
+	if values, present := c.GetQueryArray("prices"); present {
+		parsed := make([]float64, 0, len(values))
+		for _, raw := range values {
+			value, err := strconv.ParseFloat(raw, 64)
+			if err != nil {
+				w.badRequest(c, "prices", "invalid parameter value")
+				return
+			}
+			if math.IsNaN(value) || math.IsInf(value, 0) {
+				w.badRequest(c, "prices", "invalid parameter value")
+				return
+			}
+			parsed = append(parsed, value)
+		}
+		query.Prices = &parsed
+	}
+	if values, present := c.GetQueryArray("names"); present {
+		parsed := make([]string, 0, len(values))
+		for _, raw := range values {
+			value := raw
+			parsed = append(parsed, value)
+		}
+		query.Names = &parsed
+	}
+	statusCode, controllerError := w.controller.Find(cmodel.GetContext(c), arg0, arg1, arg2, arg3, query)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, nil, false)
+}

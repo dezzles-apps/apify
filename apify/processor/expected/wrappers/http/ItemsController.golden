@@ -1,0 +1,204 @@
+package wrappers
+
+import (
+	"encoding/json"
+	"fmt"
+	interfaces "github.com/dezzles-apps/apify/processor/expected/interfaces"
+	model "github.com/dezzles-apps/apify/processor/expected/model"
+	cmodel "github.com/dezzles-apps/go-common/model"
+	api "github.com/dezzles-apps/go-common/model/api"
+	gin "github.com/gin-gonic/gin"
+	"io"
+	"math"
+	"reflect"
+	"strconv"
+)
+
+type ItemsControllerGinWrapper struct {
+	controller interfaces.ItemsController
+}
+
+func NewItemsControllerGinWrapper(controller interfaces.ItemsController, engine *gin.Engine) *ItemsControllerGinWrapper {
+	w := &ItemsControllerGinWrapper{controller: controller}
+	engine.Handle("GET", "/items/:item-id", w.Find)
+	engine.Handle("POST", "/items", w.Create)
+	engine.Handle("GET", "/range", w.Range)
+	return w
+}
+func (w *ItemsControllerGinWrapper) badRequest(c *gin.Context, field, message string) {
+	c.AbortWithStatusJSON(400, api.ErrorResponse{Errors: []api.Error{api.CreateError(field, message)}})
+}
+func (w *ItemsControllerGinWrapper) errorFailed(e api.Error) bool {
+	if e == nil {
+		return false
+	}
+	value := reflect.ValueOf(e)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		if value.IsNil() {
+			return false
+		}
+	}
+	return e.Fail()
+}
+func (w *ItemsControllerGinWrapper) writeError(c *gin.Context, e api.Error) {
+	status := e.StatusCode()
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if status == 204 || status == 205 || status == 304 {
+		c.AbortWithStatus(status)
+		return
+	}
+	errs := e.Errors()
+	if len(errs) == 0 {
+		errs = []api.Error{e}
+	}
+	c.AbortWithStatusJSON(status, api.ErrorResponse{Errors: errs})
+}
+func (w *ItemsControllerGinWrapper) badStatus(c *gin.Context) {
+	c.AbortWithStatusJSON(500, api.ErrorResponse{Errors: []api.Error{api.CreateError("", "invalid controller status")}})
+}
+func (w *ItemsControllerGinWrapper) writeSuccess(c *gin.Context, status int, body any, hasBody bool) {
+	if status < 200 || status > 599 {
+		w.badStatus(c)
+		return
+	}
+	if !hasBody || status == 204 || status == 205 || status == 304 {
+		c.Status(status)
+		return
+	}
+	c.JSON(status, body)
+}
+func (w *ItemsControllerGinWrapper) readJSON(c *gin.Context, target any) error {
+	if c.Request.Body == nil {
+		return io.EOF
+	}
+	decoder := json.NewDecoder(c.Request.Body)
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("multiple JSON values")
+		}
+		return err
+	}
+	return nil
+}
+func (w *ItemsControllerGinWrapper) Find(c *gin.Context) {
+	raw0 := c.Param("item-id")
+	arg0, err := strconv.Atoi(raw0)
+	if err != nil {
+		w.badRequest(c, "item-id", "invalid parameter value")
+		return
+	}
+	var body *model.Input
+	errBody := w.readJSON(c, &body)
+	if errBody != nil && errBody != io.EOF {
+		w.badRequest(c, "body", "invalid JSON body")
+		return
+	}
+	query := &model.FindQueryParams{}
+	if values, present := c.GetQueryArray("active"); present {
+		if len(values) != 1 {
+			w.badRequest(c, "active", "expected one value")
+			return
+		}
+		if values[0] != "true" && values[0] != "false" {
+			w.badRequest(c, "active", "invalid parameter value")
+			return
+		}
+		value, err := strconv.ParseBool(values[0])
+		if err != nil {
+			w.badRequest(c, "active", "invalid parameter value")
+			return
+		}
+		query.Active = &value
+	} else {
+		w.badRequest(c, "active", "required parameter is missing")
+		return
+	}
+	if values, present := c.GetQueryArray("ids"); present {
+		parsed := make([]int, 0, len(values))
+		for _, raw := range values {
+			value, err := strconv.Atoi(raw)
+			if err != nil {
+				w.badRequest(c, "ids", "invalid parameter value")
+				return
+			}
+			parsed = append(parsed, value)
+		}
+		query.Ids = &parsed
+	}
+	if values, present := c.GetQueryArray("term"); present {
+		if len(values) != 1 {
+			w.badRequest(c, "term", "expected one value")
+			return
+		}
+		value := values[0]
+		query.Term = &value
+	}
+	if values, present := c.GetQueryArray("price"); present {
+		if len(values) != 1 {
+			w.badRequest(c, "price", "expected one value")
+			return
+		}
+		value, err := strconv.ParseFloat(values[0], 64)
+		if err != nil {
+			w.badRequest(c, "price", "invalid parameter value")
+			return
+		}
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			w.badRequest(c, "price", "invalid parameter value")
+			return
+		}
+		query.Price = &value
+	}
+	statusCode, response, controllerError := w.controller.Find(cmodel.GetContext(c), arg0, body, query)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 201
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, response, true)
+}
+func (w *ItemsControllerGinWrapper) Create(c *gin.Context) {
+	var body *model.Input
+	errBody := w.readJSON(c, &body)
+	if errBody != nil && errBody != io.EOF {
+		w.badRequest(c, "body", "invalid JSON body")
+		return
+	}
+	if errBody == io.EOF || body == nil {
+		w.badRequest(c, "body", "required body is missing")
+		return
+	}
+	statusCode, controllerError := w.controller.Create(cmodel.GetContext(c), *body)
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 204
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, nil, false)
+}
+func (w *ItemsControllerGinWrapper) Range(c *gin.Context) {
+	statusCode, controllerError := w.controller.Range(cmodel.GetContext(c))
+	if w.errorFailed(controllerError) {
+		w.writeError(c, controllerError)
+		return
+	}
+	status := 200
+	if statusCode != nil {
+		status = *statusCode
+	}
+	w.writeSuccess(c, status, nil, false)
+}

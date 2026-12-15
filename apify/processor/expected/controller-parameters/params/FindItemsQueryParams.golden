@@ -1,0 +1,5 @@
+package model
+
+type FindItemsQueryParams struct {
+	Filter *bool
+}
